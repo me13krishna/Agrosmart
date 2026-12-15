@@ -15,6 +15,10 @@
     {
       "source": "/app.js",
       "destination": "/web/app.js"
+    },
+    {
+      "source": "/config.js",
+      "destination": "/web/config.js"
     }
   ],
   "headers": [

@@ -4,7 +4,8 @@ const recommendationCard=document.getElementById('recommendationCard');
 const components=document.getElementById('components');
 const hardwareTable=document.getElementById('hardwareTable');
 let allRows=[];
-const soilField='Soil Type (Synthetic Random - Not Verified)';
+const soilField='soil_type';
+const dataStatus=document.getElementById('dataStatus');
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
 const hardware={
  Linear:{tier:'Balanced · recommended baseline',cost:'₹18,000–22,000 (project reference estimate)',reason:'Linear interpolation is the project’s recommended starting method. The four-zone configuration is a practical prototype baseline; validate it with field measurements.',calibration:'Calibrate each capacitive probe using local soil samples and establish crop-specific moisture thresholds.',items:[
@@ -53,18 +54,61 @@ function updateRecommendation(){
  hardwareTable.innerHTML=`<div class="table-scroll"><table><thead><tr><th>Component</th><th>Purpose / key detail</th><th>Qty</th><th>Indicative unit price</th><th>Estimated line total</th></tr></thead><tbody>${items.map(x=>`<tr><td><b>${x[0]}</b><small class="kind">${x[5]}</small></td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td><td><b>${x[4]}</b></td></tr>`).join('')}</tbody></table></div><p class="note">Prices are broad illustrative India-market planning ranges, not live quotations. The project reference budget is summarized immediately above; optional pump and drip-line items are separate. Confirm exact specifications, quantities, taxes, shipping and supplier rates before procurement.</p>`;
  document.getElementById('selectedMethod').textContent=method;
 }
-function parseCSV(text){const rows=[];let row=[],cell='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&q&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"')q=!q;else if(c===','&&!q){row.push(cell);cell='';}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}else cell+=c;}if(cell.length||row.length){row.push(cell);rows.push(row);}return rows;}
+function setStatus(text){
+ if(dataStatus)dataStatus.innerHTML=`<span class="dot"></span> ${text}`;
+}
 function filteredRows(){return allRows.filter(r=>soilSelect.value==='All'||r[soilField]===soilSelect.value);}
 function updateDataset(){
  const rows=filteredRows();
- const valid=rows.filter(r=>[r['Soil Moisture'],r['Environment Temperature'],r['Environment Humidity']].every(v=>v!==''&&Number.isFinite(Number(v))));
+ const valid=rows.filter(r=>[r.soil_moisture,r.environment_temperature,r.environment_humidity].every(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))));
  const avg=k=>valid.length?valid.reduce((s,r)=>s+Number(r[k]),0)/valid.length:0;
  document.getElementById('records').textContent=rows.length.toLocaleString('en-IN');
- document.getElementById('moisture').textContent=valid.length?avg('Soil Moisture').toFixed(1)+'%':'—';
- document.getElementById('temperature').textContent=valid.length?avg('Environment Temperature').toFixed(1)+'°C':'—';
- document.getElementById('humidity').textContent=valid.length?avg('Environment Humidity').toFixed(1)+'%':'—';
+ document.getElementById('moisture').textContent=valid.length?avg('soil_moisture').toFixed(1)+'%':'—';
+ document.getElementById('temperature').textContent=valid.length?avg('environment_temperature').toFixed(1)+'°C':'—';
+ document.getElementById('humidity').textContent=valid.length?avg('environment_humidity').toFixed(1)+'%':'—';
 }
-async function loadData(){try{const res=await fetch('../data/agriculture.csv');if(!res.ok)throw new Error('Could not load CSV. Start Live Server from the project folder.');const parsed=parseCSV(await res.text());const header=parsed.shift().map(x=>x.trim());allRows=parsed.map(a=>Object.fromEntries(header.map((h,i)=>[h,a[i]??''])));const soils=[...new Set(allRows.map(r=>r[soilField]).filter(Boolean))].sort();soilSelect.innerHTML='<option>All</option>'+soils.map(s=>`<option>${s}</option>`).join('');soilSelect.value='All';updateDataset();}catch(e){console.error(e);}}
+async function fetchSupabaseRows(url,anonKey){
+ const pageSize=1000;
+ const rows=[];
+ for(let offset=0;;offset+=pageSize){
+  const endpoint=`${url}/rest/v1/sensor_readings?select=entry_id,soil_type,soil_moisture,environment_temperature,environment_humidity&order=entry_id.asc`;
+  const headers={
+   apikey:anonKey,
+   Range:`${offset}-${offset+pageSize-1}`,
+   'Range-Unit':'items'
+  };
+  if(anonKey.startsWith('eyJ'))headers.Authorization=`Bearer ${anonKey}`;
+  const res=await fetch(endpoint,{headers});
+  if(!res.ok){
+   const detail=await res.text();
+   throw new Error(`Supabase query failed (${res.status}): ${detail}`);
+  }
+  const page=await res.json();
+  rows.push(...page);
+  if(page.length<pageSize)break;
+ }
+ return rows;
+}
+async function loadData(){
+ try{
+  const cfg=window.AGROSMART_SUPABASE||{};
+  const url=(cfg.url||'').replace(/\/+$/,'');
+  const anonKey=cfg.anonKey||'';
+  if(!url||!anonKey||anonKey==='YOUR_SUPABASE_ANON_KEY'){
+   setStatus('Supabase key needed');
+   throw new Error('Set your Supabase anon public key in web/config.js.');
+  }
+  allRows=await fetchSupabaseRows(url,anonKey);
+  const soils=[...new Set(allRows.map(r=>r[soilField]).filter(Boolean))].sort();
+  soilSelect.innerHTML='<option>All</option>'+soils.map(s=>`<option>${s}</option>`).join('');
+  soilSelect.value='All';
+  setStatus('Supabase connected');
+  updateDataset();
+ }catch(e){
+  if(dataStatus&&dataStatus.textContent.includes('Connecting'))setStatus('Supabase error');
+  console.error(e);
+ }
+}
 methodSelect.addEventListener('change',updateRecommendation);
 soilSelect.addEventListener('change',()=>{updateRecommendation();updateDataset();});
 const navLinks=[...document.querySelectorAll('.sidebar .nav')];
