@@ -3,9 +3,7 @@ const soilSelect=document.getElementById('soil');
 const recommendationCard=document.getElementById('recommendationCard');
 const components=document.getElementById('components');
 const hardwareTable=document.getElementById('hardwareTable');
-const dataTable=document.getElementById('dataTable');
-const chartCanvas=document.getElementById('summaryChart');
-let chart=null, allRows=[];
+let allRows=[];
 const soilField='Soil Type (Synthetic Random - Not Verified)';
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
 const hardware={
@@ -65,14 +63,8 @@ function updateDataset(){
  document.getElementById('moisture').textContent=valid.length?avg('Soil Moisture').toFixed(1)+'%':'—';
  document.getElementById('temperature').textContent=valid.length?avg('Environment Temperature').toFixed(1)+'°C':'—';
  document.getElementById('humidity').textContent=valid.length?avg('Environment Humidity').toFixed(1)+'%':'—';
- document.getElementById('filterCount').textContent=`Showing ${rows.length.toLocaleString('en-IN')} of ${allRows.length.toLocaleString('en-IN')} records · ${soilSelect.value==='All'?'all soil labels':soilSelect.value}`;
- const latest=valid.slice(-30);
- if(window.Chart){const labels=latest.map(r=>r.timestamp.slice(5,16));const values=latest.map(r=>Number(r['Soil Moisture']));if(chart)chart.destroy();chart=new Chart(chartCanvas,{type:'line',data:{labels,datasets:[{label:'Soil moisture (%)',data:values,borderColor:'#287454',backgroundColor:'rgba(40,116,84,.12)',fill:true,tension:.25,pointRadius:1.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true}},scales:{y:{beginAtZero:false,title:{display:true,text:'Moisture (%)'}},x:{ticks:{maxTicksLimit:7}}}}});}
- const headers=['Entry ID','Timestamp','Soil type','Moisture','Air temp','Humidity','pH','Battery (V)'];
- const sample=rows.slice(-12).reverse();
- dataTable.innerHTML=`<div class="table-scroll"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${sample.map(r=>`<tr><td>${r.entry_id}</td><td>${r.timestamp}</td><td>${r[soilField]}</td><td>${Number(r['Soil Moisture']).toFixed(1)}%</td><td>${Number(r['Environment Temperature']).toFixed(1)}°C</td><td>${Number(r['Environment Humidity']).toFixed(1)}%</td><td>${r['Soil pH']}</td><td>${r['Solar Panel Battery Voltage']}</td></tr>`).join('')}</tbody></table></div>`;
 }
-async function loadData(){try{const res=await fetch('../data/agriculture.csv');if(!res.ok)throw new Error('Could not load CSV. Start Live Server from the project folder.');const parsed=parseCSV(await res.text());const header=parsed.shift().map(x=>x.trim());allRows=parsed.map(a=>Object.fromEntries(header.map((h,i)=>[h,a[i]??''])));const soils=[...new Set(allRows.map(r=>r[soilField]).filter(Boolean))].sort();soilSelect.innerHTML='<option>All</option>'+soils.map(s=>`<option>${s}</option>`).join('');soilSelect.value='All';updateDataset();document.getElementById('dataOrigin').textContent='2,500 synthetic demo rows derived from the supplied 100 historical records. Not real additional field observations.';}catch(e){document.getElementById('dataOrigin').textContent=e.message;}}
+async function loadData(){try{const res=await fetch('../data/agriculture.csv');if(!res.ok)throw new Error('Could not load CSV. Start Live Server from the project folder.');const parsed=parseCSV(await res.text());const header=parsed.shift().map(x=>x.trim());allRows=parsed.map(a=>Object.fromEntries(header.map((h,i)=>[h,a[i]??''])));const soils=[...new Set(allRows.map(r=>r[soilField]).filter(Boolean))].sort();soilSelect.innerHTML='<option>All</option>'+soils.map(s=>`<option>${s}</option>`).join('');soilSelect.value='All';updateDataset();}catch(e){console.error(e);}}
 methodSelect.addEventListener('change',updateRecommendation);
 soilSelect.addEventListener('change',()=>{updateRecommendation();updateDataset();});
 const navLinks=[...document.querySelectorAll('.sidebar .nav')];
@@ -84,10 +76,10 @@ navLinks.forEach(a=>a.addEventListener('click',()=>{
  lockScrollSpyUntil=Date.now()+600;
  setActiveNav(a.getAttribute('href'));
 }));
-const sectionIds=['#overview','#recommendation','#hardware','#data'];
+const sectionIds=['#overview','#recommendation','#hardware'];
 window.addEventListener('scroll',()=>{
  if(Date.now()<lockScrollSpyUntil)return;
- if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-20){setActiveNav('#data');return;}
+ if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-20){setActiveNav('#hardware');return;}
  let current='#overview';
  for(const id of sectionIds){
   const el=document.querySelector(id);
