@@ -75,4 +75,25 @@ function updateDataset(){
 async function loadData(){try{const res=await fetch('../data/agriculture.csv');if(!res.ok)throw new Error('Could not load CSV. Start Live Server from the project folder.');const parsed=parseCSV(await res.text());const header=parsed.shift().map(x=>x.trim());allRows=parsed.map(a=>Object.fromEntries(header.map((h,i)=>[h,a[i]??''])));const soils=[...new Set(allRows.map(r=>r[soilField]).filter(Boolean))].sort();soilSelect.innerHTML='<option>All</option>'+soils.map(s=>`<option>${s}</option>`).join('');soilSelect.value='All';updateDataset();document.getElementById('dataOrigin').textContent='2,500 synthetic demo rows derived from the supplied 100 historical records. Not real additional field observations.';}catch(e){document.getElementById('dataOrigin').textContent=e.message;}}
 methodSelect.addEventListener('change',updateRecommendation);
 soilSelect.addEventListener('change',()=>{updateRecommendation();updateDataset();});
+const navLinks=[...document.querySelectorAll('.sidebar .nav')];
+function setActiveNav(hash){
+ navLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')===hash));
+}
+let lockScrollSpyUntil=0;
+navLinks.forEach(a=>a.addEventListener('click',()=>{
+ lockScrollSpyUntil=Date.now()+600;
+ setActiveNav(a.getAttribute('href'));
+}));
+const sectionIds=['#overview','#recommendation','#hardware','#data'];
+window.addEventListener('scroll',()=>{
+ if(Date.now()<lockScrollSpyUntil)return;
+ if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-20){setActiveNav('#data');return;}
+ let current='#overview';
+ for(const id of sectionIds){
+  const el=document.querySelector(id);
+  if(el&&el.getBoundingClientRect().top<=140)current=id;
+ }
+ setActiveNav(current);
+},{passive:true});
+if(location.hash&&sectionIds.includes(location.hash))setActiveNav(location.hash);
 updateRecommendation();loadData();
