@@ -1,0 +1,5 @@
+build/
+src/
+CMakeLists.txt
+run.sh
+.git/
